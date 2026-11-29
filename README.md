@@ -1,22 +1,27 @@
 # ODE Simulator
 
-Type a differential equation in LaTeX, get a video of it.
+Desmos for differential equations: type an equation in LaTeX, see it move.
 
+You write one item per line, the way you would on paper:
 ```
-\ddot{\theta} = -\frac{g}{L}\sin\theta - \gamma\dot{\theta},
-\quad g = 9.81,\ L = 1,\ \gamma = 0.2,\ \theta(0) = 1,\ \dot{\theta}(0) = 0
+\ddot{\theta} = -\frac{g}{L}\sin\theta - \gamma\dot{\theta}
+g = 9.81
+L = 1
+\gamma = 0.2
+\theta(0) = 1
+\dot{\theta}(0) = 0
 ```
-→ an MP4 of the pendulum's motion and its phase portrait.
+and a web page shows the solution: θ against time and the phase portrait, with a slider for every constant and a play bar to watch it unfold. All the maths (parsing and solving) runs in Java; the browser only shows the results.
 
 The project is built in independent parts. Each part takes one thing in and hands one thing out, so it can be built and tested on its own:
 
 | Part | Takes in | Hands out | Status |
 |---|---|---|---|
 | 1. Solver | an `ODESystem` | a `Trajectory` (every variable at every time step) | ✅ done |
-| 2. Renderer | a `Trajectory` | picture frames | next |
-| 3. Encoder | frames | an MP4 file | planned |
-| 4. Parser | a LaTeX string | equations, constants, start values | planned |
-| 5. Glue | parsed equations | an `ODESystem` | planned |
+| 2. Parser | one line of LaTeX | an equation, a constant or a starting value | 🔨 tokenizer done |
+| 3. Glue | all the parsed lines | an `ODESystem` (second-order equations turned into first-order ones automatically) | planned |
+| 4. API server | an HTTP request | the trajectory as JSON | planned |
+| 5. Frontend | JSON | the Desmos-style page: editor, sliders, plots, playback | planned |
 
 ## Part 1: the solver
 
@@ -70,6 +75,30 @@ Euler gains energy every step: each straight step along the circle's tangent lan
 ### Output (`io/`)
 `TrajectoryCSV.write(trajectory, path)` saves a run as a CSV (`t,x,v,...`, 6 decimals), so later parts can be tested without running the solver.
 
+## Part 2: the parser
+
+### Step 1: the tokenizer (`parser/`) ✅
+Before anything can understand an equation, the text is chopped into **tokens**, the "words" of the maths. Each token records its kind, its text, and the column it started at (so error messages can point at the exact mistake).
+
+```
+x_1' = 2.5x\cdot y   →   NAME(x_1) PRIME EQ NUM(2.5) NAME(x) STAR NAME(y) END
+```
+
+What it understands:
+- numbers (`2`, `9.81`, `.5`); `1.2.3` is rejected
+- one-letter names, as in real maths: `xy` means x times y
+- subscripts: `x_1`, `k_{12}`, `\omega_0`
+- functions (`\sin \cos \tan \exp \ln \sqrt`), Greek letters, `\frac`, `\dot`, `\ddot`, `\pi`
+- different spellings of the same thing become one token: `*`, `\cdot` and `\times` are all multiplication; `\left(` and `\right)` are plain brackets
+- spacing commands (`\quad`, `\,`, `\;` …) are ignored
+
+Every problem throws a `ParseException` subclass (`parser/exceptions/`) carrying the column, e.g. `ERROR col 5: unknown command \foo`.
+
+### Next steps
+1. Expression trees: one small class per kind of node (number, variable, derivative, minus, operator, function), each able to compute its own value
+2. The expression parser: tokens → tree, with the usual precedence (`^` before `*` before `+`) and implicit multiplication
+3. Line classifier: decides whether a line is an equation, a constant or a starting value
+
 ## Build and run
 Java 21, no external libraries yet.
 ```bash
@@ -82,11 +111,14 @@ java -cp out analytictestcases.Spring
 core/                 the contracts: ODESystem, Trajectory
 solver/               Integrator interface, Euler, RK2, RK4, Helper (array maths)
 io/                   TrajectoryCSV
+parser/               Token, TokenKind, Tokenizer, TokenizerHelper
+parser/exceptions/    ParseException and its subclasses
 analytictestcases/    equations with exact answers, used to verify the solvers
-Problem Formulations/ the build guide and each part's brief
+ProblemFormulations/  the build guide and each part's brief
 ```
 
 ## Next
+- Finish Part 2 (the parser), then Part 3 (the glue): LaTeX lines in, CSV out, from the command line
 - One `ExplicitRK` integrator driven by a Butcher tableau, replacing the three hand-written ones
 - More integrator families: adaptive RK45, Velocity Verlet (symplectic), Backward Euler (implicit)
-- Part 2: the renderer
+- Parts 4 and 5: the API server and the Desmos-style web page
