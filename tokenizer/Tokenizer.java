@@ -1,6 +1,7 @@
-package parser;
+package tokenizer;
 import java.util.*;
-import parser.exceptions.*;
+
+import exceptions.parsingExceptions.*;
 
 public class Tokenizer {
     // Things allowed after a backshlash

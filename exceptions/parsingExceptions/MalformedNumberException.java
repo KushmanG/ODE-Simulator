@@ -1,4 +1,4 @@
-package parser.exceptions;
+package exceptions.parsingExceptions;
 
 public class MalformedNumberException extends ParseException {
     public MalformedNumberException(int col) {

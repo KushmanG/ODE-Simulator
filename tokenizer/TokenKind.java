@@ -1,4 +1,4 @@
-package parser;
+package tokenizer;
 
 // Every kind of "word" the lexer can produce
 public enum TokenKind {

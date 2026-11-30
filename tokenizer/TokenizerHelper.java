@@ -1,6 +1,5 @@
-package parser;
-
-import parser.exceptions.*;
+package tokenizer;
+import exceptions.parsingExceptions.*;
 
 /*
 Helper functions for the Tokenizer.

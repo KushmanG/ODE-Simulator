@@ -1,4 +1,4 @@
-package parser.exceptions;
+package exceptions.parsingExceptions;
 
 public class ParseException extends RuntimeException {
     private final int col;

@@ -1,4 +1,4 @@
-package parser.exceptions;
+package exceptions.parsingExceptions;
 
 public class EmptySubscriptException extends ParseException {
     public EmptySubscriptException(int col) {

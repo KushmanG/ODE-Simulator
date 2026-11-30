@@ -1,4 +1,4 @@
-package parser.exceptions;
+package exceptions.parsingExceptions;
 
 public class DanglingBackslashException extends ParseException{
     public DanglingBackslashException(int col) {

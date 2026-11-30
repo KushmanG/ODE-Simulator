@@ -1,4 +1,4 @@
-package parser.exceptions;
+package exceptions.parsingExceptions;
 
 // Thrown when a subscript opens with '{' but the line ends before the matching '}'
 // e.g. "k_{12 + x" -> the '{' at col 3 is never closed

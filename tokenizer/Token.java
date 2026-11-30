@@ -1,4 +1,4 @@
-package parser;
+package tokenizer;
 
 /* 
 This is supposed to convert any expression into tokens so like we have "x = 2" for instance so we tokenize this into
