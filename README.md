@@ -18,7 +18,7 @@ The project is built in independent parts. Each part takes one thing in and hand
 | Part | Takes in | Hands out | Status |
 |---|---|---|---|
 | 1. Solver | an `ODESystem` | a `Trajectory` (every variable at every time step) | ✅ done |
-| 2. Parser | one line of LaTeX | an equation, a constant or a starting value | 🔨 tokenizer done |
+| 2. Parser | one line of LaTeX | an equation, a constant or a starting value | 🔨 tokenizer and trees done, expression parser in progress |
 | 3. Glue | all the parsed lines | an `ODESystem` (second-order equations turned into first-order ones automatically) | planned |
 | 4. API server | an HTTP request | the trajectory as JSON | planned |
 | 5. Frontend | JSON | the Desmos-style page: editor, sliders, plots, playback | planned |
@@ -77,7 +77,7 @@ Euler gains energy every step: each straight step along the circle's tangent lan
 
 ## Part 2: the parser
 
-### Step 1: the tokenizer (`parser/`) ✅
+### Step 1: the tokenizer (`tokenizer/`) ✅
 Before anything can understand an equation, the text is chopped into **tokens**, the "words" of the maths. Each token records its kind, its text, and the column it started at (so error messages can point at the exact mistake).
 
 ```
@@ -92,12 +92,49 @@ What it understands:
 - different spellings of the same thing become one token: `*`, `\cdot` and `\times` are all multiplication; `\left(` and `\right)` are plain brackets
 - spacing commands (`\quad`, `\,`, `\;` …) are ignored
 
-Every problem throws a `ParseException` subclass (`parser/exceptions/`) carrying the column, e.g. `ERROR col 5: unknown command \foo`.
+Every problem throws a `ParseException` subclass (`exceptions/parsingExceptions/`) carrying the column, e.g. `ERROR col 5: unknown command \foo`.
+
+### Step 2: expression trees (`expressions/`) ✅
+A parsed expression is stored as a tree. Operators sit at the branches, numbers and variables at the leaves. Every node can do two things: `eval(values)` computes its number, and `tree()` prints its shape.
+
+There are only four kinds of node:
+
+| Node | Holds | Example |
+|---|---|---|
+| `Num` | a number | `9.81` |
+| `Var` | a variable name (a derivative is just a name with a prime: `theta'`) | `theta` |
+| `BinOp` | an operator (`+ - * / ^`) and two children | `(* sigma (- y x))` |
+| `Func` | a function name and one child (minus sign in front: `neg`) | `(sin theta)` |
+
+Evaluation runs bottom-up: each node asks its children for their values, then combines them. No node needs to know what kind its children are.
+
+$-\frac{g}{L}\sin\theta - \gamma\dot\theta$ is the tree `(- (* (neg (/ g L)) (sin theta)) (* gamma theta'))`, and with g = 9.81, L = 1, θ = 1, γ = 0.2, θ' = 0.03 it evaluates to −8.260830. An unknown variable or function throws an `EvalException`.
+
+### Step 3: the expression parser (`parser/`) 🔨
+Turns the token list into a tree using a **recursive split at the lowest-precedence operator**:
+
+1. Scan the tokens, ignoring anything inside brackets.
+2. Find the operator that binds most weakly. It becomes the root.
+3. Split the tokens there and parse each side the same way, until only single numbers and names are left.
+
+Levels are checked weakest first:
+
+| # | Level | Which one to split at |
+|---|---|---|
+| 1 | `+` `-` | rightmost, so `a-b-c` = `(a-b)-c` |
+| 2 | `*` `/` (`\cdot`, `\times`) | rightmost |
+| 3 | implicit multiplication (`2x`, `x(\rho-z)`, `\frac{g}{L}\sin\theta`) | rightmost gap |
+| 4 | minus sign in front (`-x`) | — |
+| 5 | `^` | leftmost, so `2^{3^2}` = `2^{(3^2)}` |
+| 6 | brackets around everything | strip them |
+| 7 | commands (`\frac`, `\sqrt`, `\sin`, Greek letters) | — |
+| 8 | a single number or name | becomes a leaf |
+
+Levels 1–5 are done. An operator with nothing on one side is reported with its column: `x+` gives `Missing expression after '+'`.
 
 ### Next steps
-1. Expression trees: one small class per kind of node (number, variable, derivative, minus, operator, function), each able to compute its own value
-2. The expression parser: tokens → tree, with the usual precedence (`^` before `*` before `+`) and implicit multiplication
-3. Line classifier: decides whether a line is an equation, a constant or a starting value
+1. Finish the parser: brackets, commands, and primes on names (`\theta'`)
+2. Line classifier: decides whether a line is an equation, a constant or a starting value
 
 ## Build and run
 Java 21, no external libraries yet.
@@ -111,10 +148,12 @@ java -cp out analytictestcases.Spring
 core/                 the contracts: ODESystem, Trajectory
 solver/               Integrator interface, Euler, RK2, RK4, Helper (array maths)
 io/                   TrajectoryCSV
-parser/               Token, TokenKind, Tokenizer, TokenizerHelper
-parser/exceptions/    ParseException and its subclasses
+tokenizer/            Token, TokenKind, Tokenizer, TokenizerHelper
+expressions/          Node, Num, Var, BinOp, Func
+parser/               Parser, Helper (the split scanners)
+exceptions/           parsingExceptions/ and evaluationExceptions/
 analytictestcases/    equations with exact answers, used to verify the solvers
-ProblemFormulations/  the build guide and each part's brief
+xProblemFormulations/ the build guide and each part's brief
 ```
 
 ## Next
