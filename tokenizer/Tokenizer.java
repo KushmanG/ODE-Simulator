@@ -5,8 +5,9 @@ import exceptions.parsingExceptions.*;
 
 public class Tokenizer {
     // Things allowed after a backshlash
-    static final Set<String> functions = Set.of("sin", "cos", "tan", "exp", "ln", "sqrt");
-    static final Set<String> greekAlphabet = Set.of(
+    public static final Set<String> functions = Set.of("sin", "cos", "tan", "exp", "ln", "sqrt","sec", "csc", "cot", "arcsin",
+                                                "arccos", "arctan", "sinh", "cosh", "tanh", "log");
+    public static final Set<String> greekAlphabet = Set.of(
         "alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa",
         "lambda", "mu", "nu", "xi", "rho", "sigma", "tau", "phi", "chi", "psi", "omega",
         "Gamma", "Delta", "Theta", "Lambda", "Xi", "Sigma", "Phi", "Psi", "Omega");
@@ -111,6 +112,8 @@ public class Tokenizer {
                 }
                 else if (spacing.contains(cmd)) pos++;
                 else if (cmd.equals("cdot") || cmd.equals("times")) token = new Token(TokenKind.STAR, "*", position);
+             
+                // /dot, /ddot, /frac are handled in the Parser due to positional inaccuracy in syntax
                 else if (cmd.equals("left") && pos+1 < input.length() && input.charAt(pos+1) == '(') {
                     token = new Token(TokenKind.LPAREN, "(", position);
                     pos++;
@@ -121,7 +124,7 @@ public class Tokenizer {
                 }
                 else throw new InvalidCommandException(position,cmd);
 
-                if (token != null) {
+                if (token != null && (!cmd.equals("dot") || !cmd.equals("ddot"))) {
                     tokens.add(token);
                     pos++;
                 }

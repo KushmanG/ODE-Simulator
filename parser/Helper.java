@@ -4,11 +4,6 @@ import tokenizer.*;
 import exceptions.parsingExceptions.ParseException;
 
 public class Helper {
-    private static final Set<String> greekAlphabet = Set.of(
-        "alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa",
-        "lambda", "mu", "nu", "xi", "rho", "sigma", "tau", "phi", "chi", "psi", "omega",
-        "Gamma", "Delta", "Theta", "Lambda", "Xi", "Sigma", "Phi", "Psi", "Omega");
-
     // True if the token is a binary operator (+ - * / ^ \cdot \times) [This is a helper function for the helper class]
     private static boolean isOperator(Token token) {
         TokenKind kind = token.kind();
@@ -67,7 +62,7 @@ public class Helper {
     private static boolean validStartToken(Token token) {
         TokenKind kind = token.kind();
         if (kind.equals(TokenKind.NUM) || kind.equals(TokenKind.NAME) || kind.equals(TokenKind.PRIME) ||
-            kind.equals(TokenKind.RPAREN) || kind.equals(TokenKind.RBRACE) || ((kind.equals(TokenKind.CMD) && greekAlphabet.contains(token.text().split("_")[0])) || token.text().equals("pi"))) {
+            kind.equals(TokenKind.RPAREN) || kind.equals(TokenKind.RBRACE) || ((kind.equals(TokenKind.CMD) && Tokenizer.greekAlphabet.contains(token.text().split("_")[0])) || token.text().equals("pi"))) {
                 return true;
             }
         else return false;
@@ -128,4 +123,22 @@ public class Helper {
         return splitAt;
 
     }
+
+    public static int findMatchingClosure(int start, int hi, boolean isBrace, List<Token> tokens) {
+        // Since we already performed depth check in the parser the case of there being no closure to a brace is not possible in the recursive stage
+        // But still depth shd be 0
+        int depth = 0;
+        for (int j = start;  j <= hi; j++) {
+            Token token = tokens.get(j);
+            TokenKind kind = token.kind();
+
+            if (kind.equals(TokenKind.LBRACE) || kind.equals(TokenKind.LPAREN)) depth++;
+            else if (kind.equals(TokenKind.RBRACE) || kind.equals(TokenKind.RPAREN)) depth--;
+
+            if (isBrace && kind.equals(TokenKind.RBRACE) && depth == 0) return j;
+            else if (!isBrace && kind.equals(TokenKind.RPAREN) && depth == 0) return j;
+        }
+        return -1; // For namesake tbh
+    }
+
 }
