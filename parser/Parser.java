@@ -23,7 +23,8 @@ public class Parser {
             Token token = tokens.get(hi);
             if (token.kind() == TokenKind.NUM) return new Num(token.text(), Double.parseDouble(token.text()));
             else if (token.kind() == TokenKind.NAME) return new Var(token.text());
-            else if (token.kind() == TokenKind.CMD && Tokenizer.greekAlphabet.contains(token.text())) return new Var(token.text());
+            else if (token.kind() == TokenKind.CMD && token.text().equals("pi")) return new Num("pi", Math.PI);
+            else if (token.kind() == TokenKind.CMD && token.text().equals("e")) return new Num("e", Math.E);
             else throw new ParseException(token.pos(), "Expression Tree's leaf node must be an operand (number/variable)");
         }
 
@@ -94,14 +95,52 @@ public class Parser {
             Node parent = null;
 
             // We treat x', x'' and higher derivatives as a separate variable so we js append ' or '' to the var name
+            /*
+                We may have 2 typa things:
+                    1. /dot{x} i.e [CMD(dot)@lo, LBRACE@lo+1, Var(x)@lo+2] -> x' i.e ' added to token @ lo+2
+                    2. /dot x  i.e [CMD(dot)@lo, Var(x)@lo+1] -> x' i.e ' added to token @ lo+1
+            */
             if (funcName.equals("dot")) {
-                if (tokens.get(lo+1).text().equals("{")) return new Var(tokens.get(lo+2).text() + "\'");
-                else return new Var(tokens.get(lo+1).text() + "\'");
+                if (tokens.get(lo+1).text().equals("{") && tokens.get(lo+2).kind().equals(TokenKind.NAME) && tokens.get(lo+3).text().equals("}")) {
+                    StringBuilder var = new StringBuilder(tokens.get(lo+2).text());
+                    if (tokens.get(lo+4).text().equals("'")) {
+                        int pos = lo+4;
+                        while(tokens.get(pos).text().equals("'")) {
+                            if (tokens.get(pos).text().equals("'")) {
+                                    var.append('\'');
+                                    pos++;
+                                }
+                                else {
+                                    break;
+                                }
+                        }
+                    }
+                    return new Var(var + "\'");
+                }
+                else if (tokens.get(lo+1).kind().equals(TokenKind.NAME)) {
+                    return new Var(tokens.get(lo+1).text() + "\'");
+                }
             }
 
             else if (funcName.equals("ddot")) {
-                if (tokens.get(lo+1).text().equals("{")) return new Var(tokens.get(lo+2).text() + "\'\'");
-                else return new Var(tokens.get(lo+1).text() + "\'\'");
+                if (tokens.get(lo+1).text().equals("{") && tokens.get(lo+2).kind().equals(TokenKind.NAME) && tokens.get(lo+3).text().equals("}")) {
+                    StringBuilder var = new StringBuilder(tokens.get(lo+2).text());
+                    if (tokens.get(lo+4).text().equals("'")) {
+                        int pos = lo+4;
+                        while(tokens.get(pos).text().equals("'")) {
+                            if (tokens.get(pos).text().equals("'")) {
+                                    var.append('\'');
+                                    pos++;
+                                }
+                                else {
+                                    break;
+                                }
+                        }
+                    }
+                    return new Var(var + "\'\'");
+                }
+                else if (tokens.get(lo+1).kind().equals(TokenKind.NAME)) return new Var(tokens.get(lo+1).text() + "\'\'");
+                else throw new ParseException(tokens.get(lo).pos(), "Can't evaluate derivatives to expressions, please make sure to write single variable derivatives only -> x' ✅ .. {x+y}' ❌");
             }
 
             else if (funcName.equals("frac")) {
@@ -144,6 +183,7 @@ public class Parser {
             So we use two stacks of Left Brackets (LPAREN/LBRACE) and pop the stack as soon as we get a Right Bracket, if we find a Right Bracket
             and the stack is empty then we throw an error
         */
+       if (tokens.size() > 1000) throw new ParseException(0, "Expressions with more than 1000 tokens are not permitted (OR needed as per usual LaTeX expressions) by current parsing algorithm");
        Stack<Token> paren = new Stack<>();
        Stack<Token> brace = new Stack<>();
        for (int i = 0; i < tokens.size(); i++) {

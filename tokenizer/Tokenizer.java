@@ -11,7 +11,7 @@ public class Tokenizer {
         "alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa",
         "lambda", "mu", "nu", "xi", "rho", "sigma", "tau", "phi", "chi", "psi", "omega",
         "Gamma", "Delta", "Theta", "Lambda", "Xi", "Sigma", "Phi", "Psi", "Omega");
-    static final Set<String> misc = Set.of("frac", "dot", "ddot", "pi");
+    static final Set<String> misc = Set.of("frac", "dot", "ddot", "pi", "e");
     static final Set<String> spacing = Set.of("quad", "qquad");
 
     public static List<Token> tokenize(String input) 
@@ -102,12 +102,42 @@ public class Tokenizer {
                 // if it is quad or qquad
                 String cmd = command.toString();
                 Token token = null;
-                if (functions.contains(cmd) || greekAlphabet.contains(cmd) || misc.contains(cmd)) {
+                if (functions.contains(cmd) || misc.contains(cmd)) {
                     StringBuilder name = new StringBuilder(cmd);
-                    // Only Greek letters can have subscripts (\omega_0)
-                    if (greekAlphabet.contains(cmd) && pos+1 < input.length() && input.charAt(pos+1) == '_') {
+                    token = new Token(kind, name.toString(), position);
+                }
+
+                else if (greekAlphabet.contains(cmd)) {
+                    StringBuilder name = new StringBuilder(cmd);
+                    kind = TokenKind.NAME;
+                    
+                    if (pos+1 < input.length() && input.charAt(pos+1) == '_') {
                         pos = TokenizerHelper.readSubscript(input, pos+1, name);
+                        if (pos+1 < input.length() && input.charAt(pos+1) == '\'') {
+                            while(pos+1 < input.length()) {
+                                if (input.charAt(pos+1) == '\'') {
+                                    name.append('\'');
+                                    pos++;
+                                }
+                                else {
+                                    break;
+                                }
+                            }
+                        }
                     }
+
+                    else if (pos+1 < input.length() && input.charAt(pos+1) == '\'') {
+                        while(pos+1 < input.length()) {
+                            if (input.charAt(pos+1) == '\'') {
+                                name.append('\'');
+                                pos++;
+                            }
+                            else {
+                                break;
+                            }
+                        }
+                    }
+
                     token = new Token(kind, name.toString(), position);
                 }
                 else if (spacing.contains(cmd)) pos++;
@@ -144,6 +174,30 @@ public class Tokenizer {
                 if (pos+1 < input.length() && input.charAt(pos+1) == '_') {
                     // readSubscript leaves pos on the LAST char of the subscript
                     pos = TokenizerHelper.readSubscript(input, pos+1, variable);
+
+                    if (pos+1 < input.length() && input.charAt(pos+1) == '\'') {
+                            while(pos+1 < input.length()) {
+                                if (input.charAt(pos+1) == '\'') {
+                                    variable.append('\'');
+                                    pos++;
+                                }
+                                else {
+                                    break;
+                                }
+                            }
+                        }
+                }
+
+                else if (pos+1 < input.length() && input.charAt(pos+1) == '\'') {
+                    while(pos+1 < input.length()) {
+                        if (input.charAt(pos+1) == '\'') {
+                            variable.append('\'');
+                            pos++;
+                        }
+                        else {
+                            break;
+                        }
+                    }
                 }
 
                 Token token = new Token(kind, variable.toString(), position);
